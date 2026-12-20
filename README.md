@@ -136,6 +136,45 @@ The structure of `mapping.json` is:
 * `compression`: Compression type (e.g., "gzip", "deflate").
 * `header-append`: Array of headers to append for this extension.
 
+### How to run `http`
+`http` can run standalone in listen mode (`-l`) or over stdin/stdout (used when launched by `hl`).
+
+#### Usage:
+~~~
+http [options]
+~~~
+
+Options:
+* `-h`, `--help`: Print help.
+* `-v`: Print version.
+* `-x`: Run executable files in documents root.
+* `-l`: Listen mode (standalone TCP/SSL server).
+* `-p<port>`: Listen port (default: `8080`).
+* `--dir=<path>`: Settings directory containing `http.json` (default: `.`).
+* `--if=<interface>`: Interface name (for listen mode).
+* `--timeout=<sec>`: Socket timeout in seconds (default: `30`).
+* `--ssl-cert=<path>`: SSL certificate file (PEM only).
+* `--ssl-key=<path>`: SSL private key file (PEM only).
+* `--ssl-method=<method>`: SSL server method (`SSLv23`, `TLSv1_2`, `DTLS`, `TLS`).
+* `--proxy`: Enable proxy.
+* `--cache=<path>`: Cache location (default: `/tmp/http_cache`).
+
+#### Examples:
+Standalone HTTP server:
+~~~
+http -l -p8080 --dir=/path/to/http_cfg --timeout=30 --cache=/tmp/http_cache
+~~~
+
+Standalone HTTPS server with executable scripts enabled:
+~~~
+http -l -p8443 --dir=/path/to/http_cfg -x --ssl-method=TLS --ssl-cert=/path/to/cert.pem --ssl-key=/path/to/key.pem
+~~~
+
+Under `hl` (stdin/stdout mode — listening and SSL are handled by `hl`):
+~~~
+http --dir=/path/to/http_cfg --timeout=30 --cache=/tmp/http_cache
+~~~
+
 ### Listener (`hl`) configuration
 The listener daemon (`listener/hl`) accepts incoming TCP/SSL connections and spawns the configured command per connection.
 
@@ -158,7 +197,7 @@ Options:
 			"interface": "eth0",
 			"timeout": "30",
 			"no-stderr": true,
-			"exec": "/path/to/http --config=/path/to/http_cfg",
+			"exec": "/path/to/http --dir=/path/to/http_cfg",
 			"env": {
 				"PATH": "/usr/local/bin:/usr/bin:/bin",
 				"MY_VAR": "value"
@@ -168,7 +207,7 @@ Options:
 			"port": "8443",
 			"timeout": "30",
 			"no-stderr": true,
-			"exec": "/path/to/http --config=/path/to/http_cfg",
+			"exec": "/path/to/http --dir=/path/to/http_cfg",
 			"env": [
 				"PATH=/usr/local/bin:/usr/bin:/bin",
 				"MY_VAR=value"
