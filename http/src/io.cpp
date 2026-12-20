@@ -57,16 +57,18 @@ static _err_t setup_ssl_io(int fd, SSL **pp_ssl) {
 		SSL *pssl = SSL_new(_g_ssl_context_);
 
 		if (pssl) {
+			int aerr = 0;
+
 			SSL_set_fd(pssl, fd);
 			SSL_set_accept_state(pssl);
-			if (SSL_accept(pssl) == 1) {
+			if ((aerr = SSL_accept(pssl)) == 1) {
 				*pp_ssl = pssl;
 				r = E_OK;
 			} else {
 				unsigned long err = ERR_get_error();
 				char buf[256];
 				ERR_error_string_n(err, buf, sizeof(buf));
-				LOG_WRN("http: SSL_accept failed: %s\n", buf);
+				LOG_WRN("http: SSL_accept failed (%d): %s\n", aerr, buf);
 				SSL_free(pssl);
 			}
 		}
@@ -161,7 +163,7 @@ static void server_accept(int server_fd, int tmout) {
 					if (setup_ssl_io(sl, &cl_cxt) == E_OK)
 						_g_ssl_in_ = _g_ssl_out_ = cl_cxt;
 					else {
-						LOG_WRN("http: Failed to setup SSL I/O\n");
+						LOG_WRN("http: Failed to setup SSL I/O with peer '%s'\n", _g_peer_ip_);
 					}
 				} else {
 					dup2(sl, STDIN_FILENO);
