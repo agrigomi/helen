@@ -3418,7 +3418,7 @@ fi
 
 
 
-ac_config_files="$ac_config_files Makefile lib/Makefile listener/Makefile http/Makefile json/Makefile"
+ac_config_files="$ac_config_files Makefile lib/Makefile listener/Makefile http/Makefile http2/Makefile json/Makefile"
 
 
 
@@ -7210,6 +7210,7 @@ do
     "lib/Makefile") CONFIG_FILES="$CONFIG_FILES lib/Makefile" ;;
     "listener/Makefile") CONFIG_FILES="$CONFIG_FILES listener/Makefile" ;;
     "http/Makefile") CONFIG_FILES="$CONFIG_FILES http/Makefile" ;;
+    "http2/Makefile") CONFIG_FILES="$CONFIG_FILES http2/Makefile" ;;
     "json/Makefile") CONFIG_FILES="$CONFIG_FILES json/Makefile" ;;
     "depfiles") CONFIG_COMMANDS="$CONFIG_COMMANDS depfiles" ;;
     "config.h") CONFIG_HEADERS="$CONFIG_HEADERS config.h" ;;
