@@ -135,3 +135,65 @@ The structure of `mapping.json` is:
 * `ident`: File extension (e.g., ".html", ".php").
 * `compression`: Compression type (e.g., "gzip", "deflate").
 * `header-append`: Array of headers to append for this extension.
+
+### Listener (`hl`) configuration
+The listener daemon (`listener/hl`) accepts incoming TCP/SSL connections and spawns the configured command per connection.
+
+#### Usage:
+~~~
+hl --config=<filename>.json
+~~~
+
+Options:
+* `-h`, `--help`: Print help.
+* `-v`: Print version.
+* `--config=<filename>.json`: Load listener configuration from a JSON file.
+
+#### Example `listen.json`:
+```json
+{
+	"listen": {
+		"http": {
+			"port": "8080",
+			"interface": "eth0",
+			"timeout": "30",
+			"no-stderr": true,
+			"exec": "/path/to/http --config=/path/to/http_cfg",
+			"env": {
+				"PATH": "/usr/local/bin:/usr/bin:/bin",
+				"MY_VAR": "value"
+			}
+		},
+		"https": {
+			"port": "8443",
+			"timeout": "30",
+			"no-stderr": true,
+			"exec": "/path/to/http --config=/path/to/http_cfg",
+			"env": [
+				"PATH=/usr/local/bin:/usr/bin:/bin",
+				"MY_VAR=value"
+			],
+			"ssl": {
+				"enable": true,
+				"method": "TLS",
+				"certificate": "/path/to/cert.pem",
+				"key": "/path/to/key.pem"
+			}
+		}
+	}
+}
+```
+
+#### Listener tags description:
+Each key under `"listen"` is a listener name (up to 63 characters) mapped to its settings object:
+* `port` (required, string): TCP port to listen on. Must be a JSON string (e.g., `"8080"`), not a number.
+* `exec` (required, string): Command and space-separated arguments to execute via `execve` (up to 256 arguments).
+* `interface` (optional, string): Network interface name to bind to via `SO_BINDTODEVICE` (up to 31 characters).
+* `timeout` (optional, string or number): Client socket send/receive timeout (`SO_SNDTIMEO`/`SO_RCVTIMEO`) in seconds.
+* `no-stderr` (optional, boolean): When `true`, do not redirect `stderr` to the client socket (non-SSL mode). Defaults to `false`.
+* `env` (optional, object or array): Environment variables for the spawned process (up to 256 entries). Supports either an object (`{"KEY": "VALUE"}`, string values) or an array of `"KEY=VALUE"` strings. `PEER_IP` is automatically set to the client's IPv4 address for each connection.
+* `ssl` (optional, object): Enable TLS/SSL termination. All four fields must be present:
+  * `enable` (boolean): Enable or disable SSL.
+  * `method` (string): Supported methods are `"SSLv23"`, `"TLSv1_2"`, `"TLS"`, and `"DTLS"`.
+  * `certificate` (string): Path to the PEM certificate file.
+  * `key` (string): Path to the PEM private key file (must match the certificate).

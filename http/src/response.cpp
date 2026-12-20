@@ -124,9 +124,10 @@ static _err_t send_file_response(_cstr_t path, int rc, struct stat *pstat = NULL
 		std::string hdr_append((header_append) ? header_append : "");
 
 		if (imethod != METHOD_HEAD) {
+			// Set content-length
 			hdr_set(RES_CONTENT_LENGTH, st.st_size);
 
-			if (_encoding)
+			if (_encoding) // Set content-encoding
 				hdr_set(RES_CONTENT_ENCODING, _encoding);
 		}
 
