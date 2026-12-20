@@ -62,8 +62,13 @@ static _err_t setup_ssl_io(int fd, SSL **pp_ssl) {
 			if (SSL_accept(pssl) == 1) {
 				*pp_ssl = pssl;
 				r = E_OK;
-			} else
+			} else {
+				unsigned long err = ERR_get_error();
+				char buf[256];
+				ERR_error_string_n(err, buf, sizeof(buf));
+				LOG_WRN("http: SSL_accept failed: %s\n", buf);
 				SSL_free(pssl);
+			}
 		}
 	}
 
