@@ -82,7 +82,7 @@ int main(int argc, char *argv[]) {
 		else if (argv_check(OPT_VER))
 			printf("%s\n", VERSION);
 		else {
-			if ((r = cfg_init() == E_OK)) {
+			if ((r = cfg_init()) == E_OK) {
 				cache_init(argv_value(OPT_CACHE));
 				r = io_start();
 				cfg_uninit();

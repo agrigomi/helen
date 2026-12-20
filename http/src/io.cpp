@@ -59,7 +59,7 @@ static _err_t setup_ssl_io(int fd, SSL **pp_ssl) {
 		if (pssl) {
 			SSL_set_fd(pssl, fd);
 			SSL_set_accept_state(pssl);
-			if (SSL_accept(pssl)) {
+			if (SSL_accept(pssl) == 1) {
 				*pp_ssl = pssl;
 				r = E_OK;
 			} else

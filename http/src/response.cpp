@@ -159,8 +159,12 @@ static _err_t send_file_response(_cstr_t path, int rc, struct stat *pstat = NULL
 			// send file content
 			while (file_offset < st.st_size) {
 				unsigned int n = read(fd, buffer, sizeof(buffer));
-				io_write(buffer, n);
-				file_offset += n;
+
+				if (n > 0) {
+					io_write(buffer, n);
+					file_offset += n;
+				} else
+					break;
 			}
 		}
 

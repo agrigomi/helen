@@ -22,13 +22,21 @@ _err_t proxy_http(const char *hdr, size_t sz) {
 
 	int sz_lb = snprintf(lb, sizeof(lb), "%s %s %s\r\n", method, _path, proto);
 
-	// add header
-	strncpy(lb + sz_lb, hdr, sizeof(lb) - sz_lb);
-	sz_lb += sz;
+	// add header — copy only as many bytes as fit, track actual copied count
+	int _avail = (int)sizeof(lb) - sz_lb - 1;
+	int _copied = (_avail > 0) ? (((int)sz < _avail) ? (int)sz : _avail) : 0;
+	if (_copied > 0)
+		memcpy(lb + sz_lb, hdr, _copied);
+	lb[sz_lb + _copied] = '\0';
+	sz_lb += _copied;
 
 	if ((r = io_create_raw_client_connection(domain, (port) ? atoi(port) : 80, &sfd)) == E_OK) {
 		// write request
-		write(sfd, lb, sz_lb);
+		if (write(sfd, lb, sz_lb) < 0) {
+			LOG_ERR("http: proxy_http: write failed\n");
+			close(sfd);
+			return E_FAIL;
+		}
 
 		// read ...
 		if (wait_input(sfd, 30)) {
@@ -92,13 +100,21 @@ _err_t proxy_https(const char *hdr, size_t sz) {
 
 	int sz_lb = snprintf(lb, sizeof(lb), "%s %s %s\r\n", method, _path, proto);
 
-	// add header
-	strncpy(lb + sz_lb, hdr, sizeof(lb) - sz_lb);
-	sz_lb += sz;
+	// add header — copy only as many bytes as fit, track actual copied count
+	int _avail = (int)sizeof(lb) - sz_lb - 1;
+	int _copied = (_avail > 0) ? (((int)sz < _avail) ? (int)sz : _avail) : 0;
+	if (_copied > 0)
+		memcpy(lb + sz_lb, hdr, _copied);
+	lb[sz_lb + _copied] = '\0';
+	sz_lb += _copied;
 
 	if ((r = io_create_ssl_client_connection(domain, (port) ? atoi(port) : 443, &ssl)) == E_OK) {
 		// write request
-		SSL_write(ssl, (void *)lb, sz_lb);
+		if (SSL_write(ssl, (void *)lb, sz_lb) <= 0) {
+			LOG_ERR("http: proxy_https: SSL_write failed\n");
+			io_close_ssl_client_connection(ssl);
+			return E_FAIL;
+		}
 
 		// read ...
 		if (wait_input(SSL_get_fd(ssl), 30)) {
@@ -160,6 +176,15 @@ _err_t proxy_raw_connect(_cstr_t domain, int port) {
 
 		io_write(lb, sz);
 
+		// Allocate fd on heap so the thread never holds a pointer to our stack frame
+		int *p_sfd = (int *)malloc(sizeof(int));
+		if (!p_sfd) {
+			free(reqb);
+			close(sfd);
+			return E_FAIL;
+		}
+		*p_sfd = sfd;
+
 		pthread_create(&pt, NULL, [] (void *udata) -> void * {
 			int nb_out = 0;
 			int *p = (int *)udata;
@@ -176,9 +201,10 @@ _err_t proxy_raw_connect(_cstr_t domain, int port) {
 
 			TRACE("End of input (%u bytes)\n", td);
 			free(respb);
+			free(p);
 
 			return NULL;
-		}, &sfd);
+		}, p_sfd);
 
 		pthread_setname_np(pt, "RAW connection");
 		pthread_detach(pt);
@@ -188,7 +214,6 @@ _err_t proxy_raw_connect(_cstr_t domain, int port) {
 				break;
 		}
 
-		pthread_cancel(pt);
 		free(reqb);
 		close(sfd);
 	} else {
@@ -221,6 +246,15 @@ _err_t proxy_ssl_connect(_cstr_t domain, int port) {
 
 		io_write(lb, sz);
 
+		// Allocate ssl pointer on heap so the thread never holds a pointer to our stack frame
+		SSL **p_ssl = (SSL **)malloc(sizeof(SSL *));
+		if (!p_ssl) {
+			free(reqb);
+			io_close_ssl_client_connection(ssl);
+			return E_FAIL;
+		}
+		*p_ssl = ssl;
+
 		pthread_create(&pt, NULL, [] (void *udata) -> void * {
 			int nb_out = 0;
 			SSL **p = (SSL **)udata;
@@ -237,9 +271,10 @@ _err_t proxy_ssl_connect(_cstr_t domain, int port) {
 
 			TRACE("End of input (%u bytes)\n", td);
 			free(respb);
+			free(p);
 
 			return NULL;
-		}, &ssl);
+		}, p_ssl);
 
 		pthread_setname_np(pt, "SSL connection");
 		pthread_detach(pt);
@@ -249,7 +284,6 @@ _err_t proxy_ssl_connect(_cstr_t domain, int port) {
 				break;
 		}
 
-		pthread_cancel(pt);
 		free(reqb);
 		io_close_ssl_client_connection(ssl);
 	} else {

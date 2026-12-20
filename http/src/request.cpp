@@ -14,7 +14,7 @@ void set_env_var(char *vstr, const char *div) {
 
 	if ((token = strtok_r(vstr, div, &rest))) {
 		if (div[0] == ':') {
-			char lb[256] = "REQ_";
+			char lb[1024] = "REQ_";
 			size_t i = 0, j = 4;
 
 			for (; token[i] && j < sizeof(lb); i++, j++) {
