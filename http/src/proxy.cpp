@@ -174,25 +174,17 @@ _err_t proxy_raw_connect(_cstr_t domain, int port) {
 		_cstr_t proto = getenv(REQ_PROTOCOL);
 		int sz = snprintf(lb, sizeof(lb), "%s %d Connection Established\r\n\r\n", (proto) ? proto : "HTTP/1.1", HTTPRC_OK);
 
+		TRACE(">> Connection established\n");
 		io_write(lb, sz);
-
-		// Allocate fd on heap so the thread never holds a pointer to our stack frame
-		int *p_sfd = (int *)malloc(sizeof(int));
-		if (!p_sfd) {
-			free(reqb);
-			close(sfd);
-			return E_FAIL;
-		}
-		*p_sfd = sfd;
 
 		pthread_create(&pt, NULL, [] (void *udata) -> void * {
 			int nb_out = 0;
-			int *p = (int *)udata;
+			int p = (int)(long)udata;
 			int sz_respb = 256 * 1024;
 			_str_t respb = (_str_t)malloc(sz_respb);
 			size_t td = 0;
 
-			while ((nb_out = read(*p, respb, sz_respb)) > 0) {
+			while ((nb_out = read(p, respb, sz_respb)) > 0) {
 				if (io_write(respb, nb_out) <= 0)
 					break;
 
@@ -201,28 +193,33 @@ _err_t proxy_raw_connect(_cstr_t domain, int port) {
 
 			TRACE("End of input (%u bytes)\n", td);
 			free(respb);
-			free(p);
 
 			return NULL;
-		}, p_sfd);
+		}, (void *)(long)sfd);
 
 		pthread_setname_np(pt, "RAW connection");
 		pthread_detach(pt);
 
+		int rd = 0;
 		while ((nb_in = io_read(reqb, sz_reqb)) > 0) {
 			if (write(sfd, reqb, nb_in) <= 0)
 				break;
+
+			rd += nb_in;
 		}
+
+		TRACE("End of output (%d bytes)\n", rd);
 
 		free(reqb);
 		close(sfd);
 	} else {
+		_vhost_t *pvhost = cfg_get_vhost(getenv(REQ_HOST));
 		switch (r) {
 			case E_FAIL:
-				send_error_response(NULL, HTTPRC_INTERNAL_SERVER_ERROR);
+				send_error_response(pvhost, HTTPRC_INTERNAL_SERVER_ERROR);
 				break;
 			case E_RESOLVE:
-				send_error_response(NULL, HTTPRC_NOT_FOUND);
+				send_error_response(pvhost, HTTPRC_NOT_FOUND);
 				break;
 		}
 	}
@@ -240,59 +237,66 @@ _err_t proxy_ssl_connect(_cstr_t domain, int port) {
 		size_t nb_in = 0;
 		int sz_reqb = 256 * 1024;
 		_str_t reqb = (_str_t)malloc(sz_reqb);
-		_cstr_t proto = getenv(REQ_PROTOCOL);
-		// format the response
-		int sz = snprintf(lb, sizeof(lb), "%s %d Connection Established\r\n\r\n", (proto) ? proto : "HTTP/1.1", HTTPRC_OK);
 
-		io_write(lb, sz);
+		if (reqb) {
+			_cstr_t proto = getenv(REQ_PROTOCOL);
+			// format the response
+			int sz = snprintf(lb, sizeof(lb), "%s %d Connection Established\r\n\r\n", (proto) ? proto : "HTTP/1.1", HTTPRC_OK);
+			io_write(lb, sz);
 
-		// Allocate ssl pointer on heap so the thread never holds a pointer to our stack frame
-		SSL **p_ssl = (SSL **)malloc(sizeof(SSL *));
-		if (!p_ssl) {
-			free(reqb);
-			io_close_ssl_client_connection(ssl);
-			return E_FAIL;
-		}
-		*p_ssl = ssl;
+			TRACE(">> Connection established\n");
+			pthread_create(&pt, NULL, [] (void *udata) -> void * {
+				int nb_out = 0;
+				SSL *p = (SSL *)udata;
+				int sz_respb = 256 * 1024;
+				_str_t respb = (_str_t)malloc(sz_respb);
+				size_t td = 0;
 
-		pthread_create(&pt, NULL, [] (void *udata) -> void * {
-			int nb_out = 0;
-			SSL **p = (SSL **)udata;
-			int sz_respb = 256 * 1024;
-			_str_t respb = (_str_t)malloc(sz_respb);
-			size_t td = 0;
+				if (respb) {
+					TRACE("-- in proxy loop (receive) --\n");
+					while ((nb_out = SSL_read(p, respb, sz_respb)) > 0) {
+						if (io_write(respb, nb_out) <= 0)
+							break;
 
-			while ((nb_out = SSL_read(*p, respb, sz_respb)) > 0) {
-				if (io_write(respb, nb_out) <= 0)
+						td += nb_out;
+					}
+
+					TRACE("End of input (%u bytes)\n", td);
+					free(respb);
+				} else {
+					LOG_ERR("Proxy SSL connection thread (memory allocation error)\n");
+				}
+
+				return NULL;
+			}, ssl);
+
+			pthread_setname_np(pt, "SSL connection");
+			pthread_detach(pt);
+
+			TRACE("-- in proxy loop (transmit) --\n");
+
+			int rd = 0;
+			while ((nb_in = io_read(reqb, sz_reqb)) > 0) {
+				if (SSL_write(ssl, reqb, nb_in) <= 0)
 					break;
-
-				td += nb_out;
+				rd += nb_in; // amount of output data
 			}
 
-			TRACE("End of input (%u bytes)\n", td);
-			free(respb);
-			free(p);
-
-			return NULL;
-		}, p_ssl);
-
-		pthread_setname_np(pt, "SSL connection");
-		pthread_detach(pt);
-
-		while ((nb_in = io_read(reqb, sz_reqb)) > 0) {
-			if (SSL_write(ssl, reqb, nb_in) <= 0)
-				break;
+			TRACE("End of output (%u bytes)\n", rd);
+			TRACE("Exit proxy connection\n");
+			free(reqb);
+			io_close_ssl_client_connection(ssl);
+		} else {
+			LOG_ERR("Proxy SSL connection (memory allocation error)\n");
 		}
-
-		free(reqb);
-		io_close_ssl_client_connection(ssl);
 	} else {
+		_vhost_t *pvhost = cfg_get_vhost(getenv(REQ_HOST));
 		switch (r) {
 			case E_FAIL:
-				send_error_response(NULL, HTTPRC_INTERNAL_SERVER_ERROR);
+				send_error_response(pvhost, HTTPRC_INTERNAL_SERVER_ERROR);
 				break;
 			case E_RESOLVE:
-				send_error_response(NULL, HTTPRC_NOT_FOUND);
+				send_error_response(pvhost, HTTPRC_NOT_FOUND);
 				break;
 		}
 	}

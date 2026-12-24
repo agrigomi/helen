@@ -15,6 +15,7 @@ autom4te.cache/*
 *~
 json/jpath
 http/http
+http2/http2
 json/jpath
 tags
 .vscode

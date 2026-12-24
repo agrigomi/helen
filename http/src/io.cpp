@@ -349,14 +349,19 @@ _err_t io_create_ssl_client_connection(_cstr_t domain, int port, SSL **ssl_ctx) 
 
 			if (*ssl_ctx) {
 				SSL_set_fd(*ssl_ctx, socket_fd);
+				SSL_set_tlsext_host_name(*ssl_ctx, domain);
 				if (SSL_connect(*ssl_ctx) == 1)
 					r = E_OK;
 				else {
 					SSL_free(*ssl_ctx);
 					close(socket_fd);
+					r = E_FAIL;
+					*ssl_ctx = NULL;
 				}
-			} else
+			} else {
 				close(socket_fd);
+				r = E_FAIL;
+			}
 		}
 	}
 

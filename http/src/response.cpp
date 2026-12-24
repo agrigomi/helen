@@ -538,6 +538,7 @@ static _err_t do_connect(_cstr_t url) {
 		if (port == 443 || port == 8443) {
 			TRACE_INF("http: Try secure connection to '%s:%d'\n", _g_proxy_dst_host_, port);
 			r = proxy_ssl_connect(_g_proxy_dst_host_, port);
+			TRACE("---\n");
 		} else {
 			TRACE_INF("http: Try connection to '%s:%d'\n", _g_proxy_dst_host_, port);
 			r = proxy_raw_connect(_g_proxy_dst_host_, port);
