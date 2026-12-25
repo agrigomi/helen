@@ -67,6 +67,7 @@ static _err_t setup_ssl_io(int fd, SSL **pp_ssl) {
 			} else {
 				unsigned long err = ERR_get_error();
 				char buf[256];
+
 				ERR_error_string_n(err, buf, sizeof(buf));
 				LOG_WRN("http: SSL_accept failed (%d): %s\n", aerr, buf);
 				SSL_free(pssl);
@@ -393,6 +394,11 @@ static int peek_line(int fd) {
 					break;
 				}
 			}
+
+			if (r == peek_bytes && !complete)
+				/* No EOL in this buffer,
+				   incomplete request */
+				usleep(10000);
 		} else
 			break;
 
