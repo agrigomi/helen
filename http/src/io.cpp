@@ -9,6 +9,7 @@
 #include <sys/ioctl.h>
 #include <fcntl.h>
 #include <unistd.h>
+#include <poll.h>
 #include "http.h"
 #include "argv.h"
 #include "trace.h"
@@ -383,9 +384,23 @@ static int peek_line(int fd) {
 	char peek_buf[2048];
 	int peek_bytes = 0;
 	bool complete = false;
-	int t = 100;
+	struct pollfd pfd;
+	int timeout_ms = 5000;
 
-	while (!complete) {
+	pfd.fd = fd;
+	pfd.events = POLLIN;
+
+	while (!complete && timeout_ms > 0) {
+		int pr = poll(&pfd, 1, 100);
+		if (pr < 0) {
+			if (errno == EINTR) continue;
+			break;
+		}
+		if (pr == 0) {
+			timeout_ms -= 100;
+			continue;
+		}
+
 		if ((peek_bytes = recv(fd, peek_buf, sizeof(peek_buf), MSG_PEEK)) > 0) {
 			for (r = 0; r < peek_bytes; r++) {
 				if (peek_buf[r] == '\n') {
@@ -395,18 +410,24 @@ static int peek_line(int fd) {
 				}
 			}
 
-			if (r == peek_bytes && !complete)
-				/* No EOL in this buffer,
-				   incomplete request */
+			if (!complete) {
+				if (peek_bytes == (int)sizeof(peek_buf)) {
+					TRACE_WRN("peek_line: line too long\n");
+					r = -1;
+					break;
+				}
 				usleep(10000);
-		} else
-			break;
-
-		if (!t--) {
-			TRACE_WRN("Emergent  case for stop receiving\n");
+				timeout_ms -= 10;
+			}
+		} else {
 			r = -1;
 			break;
 		}
+	}
+
+	if (!complete && timeout_ms <= 0) {
+		TRACE_WRN("peek_line: timeout\n");
+		r = -1;
 	}
 
 	return r;
