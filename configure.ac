@@ -20,8 +20,8 @@ AC_DEFINE([_DEBUG_], [0], [For debugging])
 AC_DEFINE([_TRACE_], [0], [For enable tracing])
 AC_DEFINE([OPENSSL_API_COMPAT], [0x10000000L], [SSL API version])
 AC_CONFIG_HEADERS([config.h])
-CXXFLAGS="-O3"
-CFLAGS="-O3"
+CXXFLAGS="-O3 -s"
+CFLAGS="-O3 -s"
 AC_PROG_CXX
 AC_PROG_CC
 AC_PROG_INSTALL
