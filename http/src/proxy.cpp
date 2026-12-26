@@ -174,8 +174,10 @@ _err_t proxy_raw_connect(_cstr_t domain, int port) {
 		_cstr_t proto = getenv(REQ_PROTOCOL);
 		int sz = snprintf(lb, sizeof(lb), "%s %d Connection Established\r\n\r\n", (proto) ? proto : "HTTP/1.1", HTTPRC_OK);
 
-		TRACE(">> Connection established\n");
 		io_write(lb, sz);
+
+		TRACE(">> Connection established\n");
+		LOG_INF("Start proxy '%s' >>> '%s:%d'\n", io_get_peer_ip(), domain, port);
 
 		pthread_create(&pt, NULL, [] (void *udata) -> void * {
 			int nb_out = 0;
@@ -209,6 +211,7 @@ _err_t proxy_raw_connect(_cstr_t domain, int port) {
 		}
 
 		TRACE("End of output (%d bytes)\n", rd);
+		LOG_INF("End proxy '%s' >>> '%s:%d'\n", io_get_peer_ip(), domain, port);
 
 		free(reqb);
 		close(sfd);
@@ -245,6 +248,8 @@ _err_t proxy_ssl_connect(_cstr_t domain, int port) {
 			io_write(lb, sz);
 
 			TRACE(">> Connection established\n");
+			LOG_INF("Start proxy '%s' >>> '%s:%d'\n", io_get_peer_ip(), domain, port);
+
 			pthread_create(&pt, NULL, [] (void *udata) -> void * {
 				int nb_out = 0;
 				SSL *p = (SSL *)udata;
@@ -283,7 +288,7 @@ _err_t proxy_ssl_connect(_cstr_t domain, int port) {
 			}
 
 			TRACE("End of output (%u bytes)\n", rd);
-			TRACE("Exit proxy connection\n");
+			LOG_INF("End proxy '%s' >>> '%s:%d'\n", io_get_peer_ip(), domain, port);
 			free(reqb);
 			io_close_ssl_client_connection(ssl);
 		} else {
