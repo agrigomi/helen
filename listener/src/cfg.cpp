@@ -106,7 +106,7 @@ static void server_accept(_listen_t *pl) {
 		pl->flags |= LISTEN_RUNNING;
 
 		pthread_setname_np(pl->thread, pl->name);
-		LOG("hl: Server '%s' running\n", pl->name);
+		LOG_INF("hl: Server '%s' running\n", pl->name);
 		while (pl->flags & LISTEN_RUNNING) {
 			int sl;
 			struct sockaddr_in client;
@@ -163,7 +163,7 @@ static void server_accept(_listen_t *pl) {
 							ssl_io(pl, cl_cxt); // start I/O thread
 							SSL_free(cl_cxt);
 						} else {
-							LOG("hl: Failed to allocate SSL conection context\n");
+							LOG_ERR("hl: Failed to allocate SSL context\n");
 						}
 					} else { // execute child
 						dup2(sl, STDIN_FILENO);
@@ -171,7 +171,7 @@ static void server_accept(_listen_t *pl) {
 						if (pl->no_stderr == false)
 							dup2(sl, STDERR_FILENO);
 						if (execve(pl->argv[0], pl->argv, pl->env) == -1)
-							LOG("hl: Unable to execute '%s'\n", pl->argv[0]);
+							LOG_ERR("hl: Unable to execute '%s'\n", pl->argv[0]);
 					}
 
 					exit(0);
@@ -192,7 +192,7 @@ static void server_accept(_listen_t *pl) {
 			}
 		}
 
-		LOG("hl: Server '%s' stopped.\n", pl->name);
+		LOG_INF("hl: Server '%s' stopped.\n", pl->name);
 
 		pl->flags |= LISTEN_STOPPED;
 		return NULL;
@@ -215,7 +215,9 @@ void cfg_start(void) {
 				memset(&ifr, 0, sizeof(ifr));
 				snprintf(ifr.ifr_name, sizeof(ifr.ifr_name), "%s", p->ifc);
 				if (setsockopt(p->server_fd, SOL_SOCKET, SO_BINDTODEVICE, (void *)&ifr, sizeof(ifr)) < 0) {
-					LOG("hl: Unknown interface name '%s'\n", p->ifc);
+					LOG_WRN("hl: Unknown interface name '%s'\n", p->ifc);
+				} else {
+					LOG_INF("hl: %s listening on interface '%s'\n", p->name, p->ifc);
 				}
 			}
 
@@ -227,15 +229,15 @@ void cfg_start(void) {
 				if (listen(p->server_fd, SOMAXCONN) == 0)
 					server_accept(p);
 				else {
-					LOG("hl: Failed to listen '%s' on port %d\n", p->name, p->port);
+					LOG_ERR("hl: Failed to listen '%s' on port %d\n", p->name, p->port);
 					close(p->server_fd);
 				}
 			} else {
-				LOG("hl: Failed to bind '%s' on port %d\n", p->name, p->port);
+				LOG_ERR("hl: Failed to bind '%s' on port %d\n", p->name, p->port);
 				close(p->server_fd);
 			}
 		} else {
-			LOG("hl: Error oppening socket for '%s'\n", p->name);
+			LOG_ERR("hl: Error oppening socket for '%s'\n", p->name);
 		}
 	}, NULL);
 }
@@ -399,29 +401,29 @@ static void add_listener(_json_context_t *p_jcxt, _json_pair_t *p_jp) {
 					if (SSL_CTX_use_certificate_file(l.ssl_context, l.ssl_cert, SSL_FILETYPE_PEM) > 0) {
 						if (SSL_CTX_use_PrivateKey_file(l.ssl_context, l.ssl_key, SSL_FILETYPE_PEM) > 0) {
 							if (!SSL_CTX_check_private_key(l.ssl_context)) {
-								LOG("hl: Private key does not match the public certificate");
+								LOG_ERR("hl: Private key does not match the public certificate");
 								SSL_CTX_free(l.ssl_context);
 								l.ssl_context = NULL;
 								l.ssl_enable = false;
 							}
 						} else {
-							LOG("hl: Failed to load key file '%s'\n", l.ssl_key);
+							LOG_ERR("hl: Failed to load key file '%s'\n", l.ssl_key);
 							SSL_CTX_free(l.ssl_context);
 							l.ssl_context = NULL;
 							l.ssl_enable = false;
 						}
 					} else {
-						LOG("hl: Failed to load certificate file '%s'\n", l.ssl_cert);
+						LOG_ERR("hl: Failed to load certificate file '%s'\n", l.ssl_cert);
 						SSL_CTX_free(l.ssl_context);
 						l.ssl_context = NULL;
 						l.ssl_enable = false;
 					}
 				} else {
-					LOG("hl: Failed to create SSL context\n");
+					LOG_ERR("hl: Failed to create SSL context\n");
 					l.ssl_enable = false;
 				}
 			} else {
-				LOG("hl[%d] Unsupported SSL method '%s'\n", getpid(), l.ssl_method);
+				LOG_ERR("hl[%d] Unsupported SSL method '%s'\n", getpid(), l.ssl_method);
 			}
 		}
 
@@ -429,7 +431,7 @@ static void add_listener(_json_context_t *p_jcxt, _json_pair_t *p_jp) {
 		l.server_fd = -1;
 		_gv_listen.push_back(l);
 	} else {
-		LOG("hl: Error parsing section for '%s'\n", l.name);
+		LOG_ERR("hl: Error parsing section for '%s'\n", l.name);
 	}
 }
 
