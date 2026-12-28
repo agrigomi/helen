@@ -148,33 +148,44 @@ static _err_t do_z_deflate(z_stream *p_strm, int fd_in, int fd_out) {
 	_uchar_t inb[MAX_COMPRESSION_CHUNK];
 	_uchar_t outb[MAX_COMPRESSION_CHUNK];
 	int flush = Z_NO_FLUSH;
+	int zr = Z_OK;
 
 	do {
-		if ((p_strm->avail_in = read(fd_in, inb, sizeof(inb))) < MAX_COMPRESSION_CHUNK)
-			flush = Z_FINISH;
+		ssize_t n_read = read(fd_in, inb, sizeof(inb));
+		if (n_read < 0) {
+			r = E_FAIL;
+			break;
+		}
 
+		p_strm->avail_in = (uInt)n_read;
 		p_strm->next_in = inb;
+
+		if (n_read == 0)
+			flush = Z_FINISH;
 
 		do {
 			p_strm->avail_out = MAX_COMPRESSION_CHUNK;
 			p_strm->next_out = outb;
 
-			int zr = deflate(p_strm, flush);
+			zr = deflate(p_strm, flush);
 
-			if (zr == Z_STREAM_ERROR || zr == Z_ERRNO) {
+			if (zr == Z_STREAM_ERROR) {
 				r = E_FAIL;
-				flush = Z_FINISH;
 				break;
 			}
 
-			if (p_strm->avail_out <= MAX_COMPRESSION_CHUNK)
-				write(fd_out, outb, MAX_COMPRESSION_CHUNK - p_strm->avail_out);
-			else {
-				flush = Z_FINISH;
-				break;
+			unsigned int have = MAX_COMPRESSION_CHUNK - p_strm->avail_out;
+			if (have > 0) {
+				if (write(fd_out, outb, have) != (ssize_t)have) {
+					r = E_FAIL;
+					break;
+				}
 			}
-		} while (p_strm->avail_out == 0);
-	} while (flush != Z_FINISH);
+		} while (p_strm->avail_out == 0 && r == E_OK);
+
+		if (r == E_FAIL) break;
+
+	} while (flush != Z_FINISH || zr != Z_STREAM_END);
 
 	deflateEnd(p_strm);
 

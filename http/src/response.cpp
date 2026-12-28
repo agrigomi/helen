@@ -217,10 +217,11 @@ static _err_t send_exec(_cstr_t cmd, int rc, bool input = false,
 					}
 				}
 
-				if (encoding)
+				if (encoding) {
 					// use compression
+					TRACE("Use encoding\n");
 					rt_compress_stream(encoding, proc.PREAD_FD, tmp_fd, &str_enc);
-				else {
+				} else {
 					// no compression
 					while ((nin = proc_read(&proc, buffer, sizeof(buffer))) > 0)
 						write (tmp_fd, buffer, nin);

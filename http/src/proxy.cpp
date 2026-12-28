@@ -275,7 +275,7 @@ _err_t proxy_ssl_connect(_cstr_t domain, int port) {
 				return NULL;
 			}, ssl);
 
-			pthread_setname_np(pt, "SSL connection");
+			pthread_setname_np(pt, "SSL receiver");
 			pthread_detach(pt);
 
 			TRACE("-- in proxy loop (transmit) --\n");

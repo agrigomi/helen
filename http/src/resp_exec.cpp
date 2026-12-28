@@ -84,7 +84,7 @@ _err_t resp_exec(_cstr_t cmd,
 	memset(argv, 0, sizeof(argv));
 	split_by_space(cmd, strlen(cmd), argv, 256);
 
-	TRACE("http: Execute '%s'\n", cmd);
+	TRACE("http: Execute (proxy) '%s'\n", cmd);
 	if ((r = resp_exec_v((_cstr_t *)argv, out, in, udata, atoi(argv_value(OPT_TIMEOUT)))) != E_OK) {
 		LOG_ERR("http: Failed to execute '%s'\n", cmd);
 	}
