@@ -167,8 +167,10 @@ http -l -p8080 --dir=/path/to/http_cfg --timeout=30 --cache=/tmp/http_cache
 
 Standalone HTTPS server with executable scripts enabled:
 ~~~
-http -l -p8443 --dir=/path/to/http_cfg -x --ssl-method=TLS --ssl-cert=/path/to/cert.pem --ssl-key=/path/to/key.pem
+http -l -p8443 --dir=/path/to/http_cfg -x --ssl-method=TLS --ssl-cert=cert.pem --ssl-key=key.pem
 ~~~
+###### NOTE: http looking for `cert.pem` and `key.pem` in configuration directory passed by `--dir` option.
+
 
 Under `hl` (stdin/stdout mode — listening and SSL are handled by `hl`):
 ~~~
