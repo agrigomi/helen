@@ -227,6 +227,30 @@ const char *io_get_peer_ip(void) {
 	return _g_peer_ip_;
 }
 
+int io_validate_fd(int fd) {
+	int r = -1;
+
+	if (fcntl(fd, F_GETFD) != -1 || errno != EBADF)
+		r = 0;
+
+	return r;
+}
+
+int io_poll_fd(int fd, short *events, int timeout_ms) {
+	int r = -1;
+	struct pollfd fds[1];
+
+	if (io_validate_fd(fd) == 0) {
+		fds[0].fd = fd;
+		fds[0].events = *events;
+
+		r = poll(fds, 1, timeout_ms);
+		*events = fds[0].revents;
+	}
+
+	return r;
+}
+
 int verify_input(int fd) {
 	int r = -1;
 

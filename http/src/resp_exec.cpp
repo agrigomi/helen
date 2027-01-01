@@ -1,4 +1,6 @@
 #include <unistd.h>
+#include <poll.h>
+#include <errno.h>
 #include "http.h"
 #include "trace.h"
 #include "argv.h"
@@ -10,34 +12,73 @@ _err_t resp_exec_v(_cstr_t argv[],
 	_err_t r = E_FAIL;
 	_proc_t proc;
 	unsigned char bin[4096];
-	unsigned char bout[16384];
-	int tout = timeout_s * 1000000;
+	unsigned char bout[4096];
+	int timeout_ms = timeout_s * 1000;
 
-	signal(SIGCHLD, SIG_IGN);
+	signal(SIGCHLD, [](__attribute__((unused)) int sig) {});
 
 	if ((r = proc_exec_v(&proc, argv[0], argv)) == E_OK) {
-		 while (tout > 0 && proc_status(&proc) == -1) {
-			int nin = (in) ? in(bin, sizeof(bin), udata) : 0;
-			int nout = 0;
+		while (proc_status(&proc) == -1) {
+			bool activity = false;
+			short event = POLLIN;
+			int pr = io_poll_fd(proc.PREAD_FD, &event, 100); // 100ms wait
 
-			usleep(10000);
+			if (pr < 0) {
+				if (errno == EINTR) continue;
+				break;
+			} else if (pr > 0) {
+				if (event == POLLIN) { // possible read from process
+					int nread = proc_read(&proc, bout, sizeof(bout));
 
-			if (nin > 0) {
-				proc_write(&proc, bin, nin);
-				tout = timeout_s * 1000000;
-			} else if (nin < 0) {
-				TRACE("http: Terminate '%s'\n", argv[0]);
+					if (nread > 0) {
+						// Have output from the process (call out callback)
+						out(bout, nread, udata);
+						activity = true;
+					} else if (nread < 0) {
+						proc_break(&proc);
+						break;
+					}
+				}
+
+				if (event & (POLLHUP | POLLERR))
+					break;
+			}
+
+			event = POLLOUT;
+			pr = io_poll_fd(proc.PWRITE_FD, &event, 100);
+
+			if (pr < 0) {
+				if (errno == EINTR) continue;
+				break;
+			} else if (pr > 0) {
+				if (event == POLLOUT) { // possible write to process
+					int nin = in(bin, sizeof(bin), udata);
+
+					if (nin > 0) {
+						// Have input (write to process)
+						if (proc_write(&proc, bin, nin) <= 0)
+							break;
+						activity = true;
+					} else if (nin < 0) {
+						proc_break(&proc);
+						break;
+					}
+				}
+
+				if (event & (POLLHUP | POLLERR))
+					break;
+			}
+
+			if (activity) {
+				timeout_ms = timeout_s * 1000;
+			} else {
+				timeout_ms -= 100;
+			}
+
+			if (timeout_ms <= 0) {
 				proc_break(&proc);
+				break;
 			}
-
-			if ((nout = verify_input(proc.PREAD_FD)) > 0) {
-				nout = proc_read(&proc, bout, sizeof(bout));
-				out(bout, nout, udata);
-				tout = timeout_s * 1000000;
-			}
-
-			if (nin == 0 && nout == 0)
-				tout -= 10000;
 		}
 
 		proc_close_pipe(&proc);

@@ -505,6 +505,8 @@ Wait for input with timeout in seconds
 return number of bytes  */
 int io_wait_input(int timeout);
 int io_verify_input(void);
+int io_validate_fd(int fd);
+int io_poll_fd(int fd, short *events, int timeout_ms);
 int io_get_stdin_fd(void);
 _err_t io_create_raw_client_connection(_cstr_t domain, int port, int *socket_fd);
 _err_t io_create_ssl_client_connection(_cstr_t domain, int port, SSL **ssl_ctx);
