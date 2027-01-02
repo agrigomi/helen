@@ -8,6 +8,7 @@
 #define HF_MAX_PATH		1024
 #define HF_MAX_CHUNK_SIZE	64 // in kilobytes
 #define HF_MAX_RECORD_SIZE	(HF_MAX_CHUNK_SIZE * 1024)
+#define HF_MAX_ERR_TEXT		256
 
 /* File header */
 typedef struct __attribute__((packed)) {
@@ -34,6 +35,7 @@ typedef struct {
 	_hf_hdr_t 	*hdr;		/* file content (mapping) */
 	unsigned int	*htable;	/* pointer to first element in hash table */
 	_hf_rec_hdr_t 	*first;		/* pointer to first data record */
+	char		err[HF_MAX_ERR_TEXT];
 } _hf_context_t;
 
 #ifdef __cplusplus

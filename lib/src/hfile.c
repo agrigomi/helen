@@ -76,18 +76,23 @@ int hf_create(_hf_context_t *p_cxt, const char *path, unsigned int capacity, uns
 			hdr.capacity = capacity;
 
 			/* write header */
-			write(fd, &hdr, sizeof(hdr));
+			if (write(fd, &hdr, sizeof(hdr)) < (int)sizeof(hdr))
+				strncpy(p_cxt->err, "error writing header\n", sizeof(p_cxt->err));
 
 			/* write empty hash table */
 			while (nc < capacity) {
-				write(fd, &idx, sizeof(idx));
+				if (write(fd, &idx, sizeof(idx)) < (int)sizeof(idx))
+					strncpy(p_cxt->err,
+						"error writing pattern in hash table\n", sizeof(p_cxt->err));
 				nc++;
 			}
 
 			/* write empty data area */
 			nc = 0;
 			while (nc < dataK) {
-				write(fd, data, sizeof(data));
+				if (write(fd, data, sizeof(data)) < (int)sizeof(data))
+					strncpy(p_cxt->err,
+						"error writing empty chunk in hash dtata area\n", sizeof(p_cxt->err));
 				nc++;
 			}
 
@@ -279,8 +284,10 @@ int hf_append(_hf_context_t *p_cxt, unsigned int n) {
 		unsigned int i = 0;
 
 		lseek(_fd, 0, SEEK_END);
-		for (; i < n; i++)
-			write(_fd, data, sizeof(data));
+		for (; i < n; i++) {
+			if (write(_fd, data, sizeof(data)) < (int)sizeof(data))
+				strncpy(p_cxt->err, "error writing data chunk\n", sizeof(p_cxt->err));
+		}
 
 		close(_fd);
 		r = open_context(p_cxt, p_cxt->path, O_RDWR);

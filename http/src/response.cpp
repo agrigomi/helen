@@ -223,8 +223,11 @@ static _err_t send_exec(_cstr_t cmd, int rc, bool input = false,
 					rt_compress_stream(encoding, proc.PREAD_FD, tmp_fd, &str_enc);
 				} else {
 					// no compression
-					while ((nin = proc_read(&proc, buffer, sizeof(buffer))) > 0)
-						write (tmp_fd, buffer, nin);
+					while ((nin = proc_read(&proc, buffer, sizeof(buffer))) > 0) {
+						if (write(tmp_fd, buffer, nin) != nin) {
+							LOG_ERR("error writing in '%s'\n", tmp_fname);
+						}
+					}
 				}
 
 				proc_wait(&proc);

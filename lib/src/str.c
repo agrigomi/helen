@@ -21,11 +21,11 @@ int str_resolve(const char *src, char *dst, int sz_dst) {
 			for (ilb = 0; ilb < sizeof(lb) && isrc < lsrc; ilb++, isrc++) {
 				if (*(src + isrc) == ')') {
 					if ((eval = getenv(lb))) {
-						int leval = strlen(eval);
+						int leval = (int)strlen(eval);
 						int rem = szdst - idst;
 						int sz = (leval < rem) ? leval : rem;
 
-						strncpy((dst + idst), eval, sz);
+						strncpy((dst + idst), eval, rem);
 						idst += sz;
 						break;
 					}

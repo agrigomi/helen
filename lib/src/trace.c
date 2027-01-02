@@ -75,7 +75,10 @@ void color_fprintf(FILE *stream, const char *color, const char *fmt, ...) {
 	if (total_len > 0 && total_len < (int)sizeof(log_buffer)) {
 		int fd = fileno(stream);
 		if (fd != -1) {
-			write(fd, log_buffer, (size_t)total_len);
+			if (write(fd, log_buffer, (size_t)total_len) < (int)total_len) {
+				fwrite(log_buffer, 1, (size_t)total_len, stream);
+				fflush(stream);
+			}
 		} else {
 			/* Fallback to standard stream prints if fd extraction fails */
 			fwrite(log_buffer, 1, (size_t)total_len, stream);
